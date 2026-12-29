@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Bengkel Ceria</title>
+<meta name="description" content="Game 3D untuk anak: cuci mobil, ganti ban, cat, tempel stiker, lalu bawa mobilnya jalan-jalan.">
+<meta name="theme-color" content="#0f2f57">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bengkel Ceria">
+<link rel="manifest" href="./app.webmanifest">
+<link rel="apple-touch-icon" href="./ikon/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./ikon/favicon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+@font-face{font-family:"Baloo 2";font-weight:400 800;font-display:swap;src:url(./font/baloo2.woff2) format("woff2")}
+:root{--ye:#ffc21a;--ink:#10263c;--pa:#fffdf6;--bl:#1487dc;--gr:#1fa855;--re:#e2332a;--u:clamp(62px,11.5vmin,104px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#7fb9dd;color:var(--ink);font:700 17px/1.2 "Baloo 2",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{position:fixed;inset:0;color-scheme:light}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.hide{display:none!important}
+#hud{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}#hud>*{position:absolute}#hud button{pointer-events:auto}
+.b{position:relative;display:grid;place-items:center;width:var(--u);height:var(--u);border-radius:28%;background:var(--pa);box-shadow:0 6px 0 rgba(16,38,60,.38);transition:transform .12s,background .15s;flex:none}
+.b svg,.b canvas{width:74%;height:74%;display:block}
+.b:active{transform:translateY(5px);box-shadow:0 1px 0 rgba(16,38,60,.38)}
+#menu{left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:14px}
+#menu .b.on{background:var(--ye);transform:scale(1.1) translateX(5px)}
+#menu .b.ok::after{content:"";position:absolute;right:-9px;top:-9px;width:36px;height:36px;border-radius:50%;background:var(--gr) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 13l5 5 9-11' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/76% no-repeat;border:3px solid #fff}
+.panggil{animation:pg .8s ease-in-out infinite alternate}@keyframes pg{to{transform:scale(1.14);box-shadow:0 0 0 9px rgba(255,194,26,.85),0 6px 0 9px rgba(16,38,60,.2)}}
+#alat{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:12px;padding:12px 14px 16px;border-radius:34px;background:rgba(16,38,60,.62);max-width:calc(100vw - var(--u)*3.4 - 60px);overflow-x:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-x}#alat::-webkit-scrollbar{display:none}#alat .b{touch-action:pan-x}
+#alat .b{width:calc(var(--u)*.92);height:calc(var(--u)*.92)}
+#alat .b.on{background:var(--ye);outline:5px solid #fff}
+#alat .b.isi::before{content:"";position:absolute;inset:-5px;border-radius:30%;background:conic-gradient(var(--gr) calc(var(--p,0)*1%),rgba(255,255,255,.35) 0);z-index:-1}
+#alat .cat{border-radius:50%;border:5px solid #fff}
+#jalan{right:20px;bottom:20px;width:calc(var(--u)*1.42);height:calc(var(--u)*1.42);background:var(--gr);border-radius:50%;box-shadow:0 8px 0 #11703a;border:5px solid #fff}
+#putar{right:calc(20px + var(--u)*.21);bottom:calc(46px + var(--u)*1.42)}
+#atas{right:14px;top:14px;display:flex;gap:12px}#atas .b{width:calc(var(--u)*.66);height:calc(var(--u)*.66);box-shadow:0 4px 0 rgba(16,38,60,.38)}#atas .b.off{opacity:.55}
+#kata{left:50%;top:16px;transform:translateX(-50%);padding:9px 26px 6px;border-radius:26px;background:rgba(16,38,60,.72);color:#fff;font-size:clamp(18px,3.2vmin,27px);opacity:0;transition:opacity .25s;text-align:center;max-width:52vw;z-index:4}
+#tangan{left:0;top:0;width:96px;height:96px;opacity:0;transition:opacity .3s;filter:drop-shadow(0 5px 6px rgba(0,0,0,.35));z-index:5}#tangan svg{width:100%;height:100%}
+#urut{left:50%;top:calc(24px + clamp(34px,6.2vmin,52px));transform:translateX(-50%);display:flex;gap:10px}#urut i{width:calc(var(--u)*.6);height:calc(var(--u)*.6);padding:6px;border-radius:26%;background:rgba(255,253,246,.72);border:4px solid transparent;transition:transform .2s}#urut svg{display:block;width:100%;height:100%}#urut .kini{background:var(--pa);border-color:var(--ye);transform:scale(1.2)}#urut .ok{background:#bdeccd;border-color:var(--gr)}#urut:not(.hide){margin-left:0}
+.panggil2{animation:pg3 .7s ease-in-out infinite alternate}@keyframes pg3{to{transform:translateY(-9px)}}
+#garasi{position:absolute;inset:0;display:grid;place-items:center;background:rgba(9,25,42,.6);padding:12px;z-index:8}#garasi>div{position:relative;background:var(--pa);border-radius:32px;padding:18px;max-width:min(1100px,100%);max-height:100%;overflow:auto;touch-action:pan-y}#mobil10{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}#mobil10 .b{width:auto;height:auto;aspect-ratio:4/3;border-radius:22px;background:#dbe9f3;touch-action:pan-y;overflow:hidden}#mobil10 img{width:100%;height:100%;object-fit:contain;pointer-events:none}#mobil10 .on{background:var(--ye);outline:5px solid var(--gr);outline-offset:-5px}#gtutup{width:calc(var(--u)*.8);height:calc(var(--u)*.8);margin:14px auto 0}
+@media(max-width:700px) and (orientation:portrait){#mobil10{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-height:460px){#garasi>div{padding:10px;display:flex;align-items:center;gap:10px}#gtutup{margin:0}}
+/* tombol saat jalan */
+.jl{border:4px solid rgba(255,255,255,.85)}
+#L,#R{bottom:22px;width:calc(var(--u)*1.25);height:calc(var(--u)*1.25);background:rgba(16,38,60,.62)}#L{left:20px}#R{left:calc(36px + var(--u)*1.25)}
+#gas{right:20px;bottom:20px;width:calc(var(--u)*1.3);height:calc(var(--u)*1.75);background:rgba(31,168,85,.92);border-radius:30px 30px 46px 46px}#rem{right:calc(38px + var(--u)*1.3);bottom:20px;width:calc(var(--u)*1.1);height:calc(var(--u)*1.1);background:rgba(226,51,42,.92)}
+#tin{right:20px;bottom:calc(36px + var(--u)*1.75);background:var(--ye);border-radius:50%}
+#pulang{left:18px;top:18px;width:calc(var(--u)*1.05);height:calc(var(--u)*1.05)}
+.jl.t{transform:scale(.93);filter:brightness(1.3)}
+#mulai{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 20px clamp(18px,6vh,60px);text-align:center;background:linear-gradient(0deg,rgba(9,37,66,.72),rgba(9,37,66,0) 48%)}
+#mulai h1{position:absolute;top:clamp(10px,3.5vh,40px);left:0;right:0;margin:0;font-weight:800;font-size:clamp(48px,11vmin,118px);line-height:.9;color:#fff;text-shadow:0 5px 0 #0c4f8c,0 14px 30px rgba(0,0,0,.4)}
+#go{width:clamp(120px,24vmin,200px);height:clamp(120px,24vmin,200px);border-radius:50%;background:var(--gr);border:8px solid #fff;box-shadow:0 10px 0 #11703a;display:grid;place-items:center;animation:pg2 1s ease-in-out infinite alternate}@keyframes pg2{to{transform:scale(1.07)}}#go svg{width:56%;height:56%;margin-left:9%}
+#muat{width:min(420px,76vw);height:28px;border-radius:16px;background:rgba(255,255,255,.35);overflow:hidden;border:4px solid #fff}#muat i{display:block;height:100%;width:0;background:var(--ye);transition:width .2s}#muatt{color:#fff;margin:10px 0 0}
+#iris{position:absolute;inset:0;background:#0f2f57;pointer-events:none;clip-path:circle(0 at 50% 50%);transition:clip-path .6s ease-in-out;display:grid;place-items:center;z-index:9}#iris.tutup{clip-path:circle(120% at 50% 50%);pointer-events:auto}#iris svg{width:min(34vmin,240px);animation:pt 1.1s linear infinite}@keyframes pt{to{transform:rotate(360deg)}}
+#atur{position:absolute;inset:0;display:grid;place-items:center;background:rgba(9,25,42,.6);padding:14px;overflow:auto;touch-action:pan-y;z-index:10}#atur>div{background:var(--pa);border-radius:28px;padding:20px 24px;width:min(460px,100%)}#atur h2{margin:0;font-size:28px}#atur h3{margin:14px 0 6px;font-size:17px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg button{flex:1 1 90px;min-height:48px;border-radius:14px;background:#e5edf3}.seg button.sel{background:var(--bl);color:#fff}
+#tutup{margin-top:16px;width:100%;min-height:54px;border-radius:16px;background:var(--ink);color:#fff;font-size:20px}#lisensi{font-weight:500;font-size:13px;color:#4c5b69;margin:14px 0 0}
+@media(max-width:700px) and (orientation:portrait){#urut{top:148px}#alat{left:10px;right:10px;transform:none;max-width:none;bottom:12px}#menu{gap:9px}#jalan{bottom:calc(var(--u) + 50px)}#putar{bottom:calc(var(--u)*2.5 + 70px)}:root{--u:62px}#kata{top:80px;max-width:80vw}}
+@media(max-height:460px){#menu{gap:8px}:root{--u:66px}}
+@media(prefers-reduced-motion:reduce){#go,#iris svg,.panggil{animation:none}.panggil{outline:7px solid var(--ye)}}
+@media(min-width:701px){#alat{left:calc(50% - 10px)}}
+#mulai{padding-bottom:max(clamp(18px,6vh,60px),env(safe-area-inset-bottom))}
+#pasang{margin-top:20px;min-height:48px;padding:8px 26px 5px;border-radius:24px;border:3px solid #fff;color:#fff;background:rgba(9,37,66,.55);font-weight:700;font-size:18px}
+#carapasang{margin:16px 0 0;font-size:16px;max-width:44ch;color:#fff}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Bengkel mobil 3D"></canvas>
+<div id="hud" class="hide">
+  <div id="kata" role="status"></div>
+  <div id="menu" class="bg"></div>
+  <div id="alat" class="bg"></div>
+  <div id="urut" class="bg hide" aria-hidden="true"></div>
+  <button id="putar" class="b bg" aria-label="Putar mobil"></button>
+  <button id="jalan" class="b bg" aria-label="Bawa mobil jalan"></button>
+  <button id="pulang" class="b jln hide" aria-label="Pulang ke bengkel"></button>
+  <button id="L" class="b jl jln hide" aria-label="Belok kiri"></button><button id="R" class="b jl jln hide" aria-label="Belok kanan"></button>
+  <button id="rem" class="b jl jln hide" aria-label="Rem"></button><button id="gas" class="b jl jln hide" aria-label="Gas"></button><button id="tin" class="b jl jln hide" aria-label="Klakson"></button>
+  <div id="atas"><button id="ganti" class="b bg" aria-label="Ganti mobil"></button><button id="lagu" class="b" aria-label="Ganti musik"></button><button id="suara" class="b" aria-label="Suara"></button><button id="full" class="b hide" aria-label="Layar penuh"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#10263c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="set" class="b" aria-label="Pengaturan"></button></div>
+  <div id="tangan"></div>
+</div>
+<div id="mulai"><h1>Bengkel Ceria</h1><div id="muatw"><div id="muat"><i></i></div><div id="muatt" role="status">Membuka bengkel…</div></div><button id="go" class="hide" aria-label="Main"><svg viewBox="0 0 24 24"><path d="M5 3.500v17a1.500 1.500 0 0 0 2.300 1.300l13-8.500a1.500 1.500 0 0 0 0-2.600l-13-8.500A1.500 1.500 0 0 0 5 3.500z" fill="#fff"/></svg></button>
+  <button id="pasang" class="hide">Pasang Game</button>
+  <p id="carapasang" class="hide">Supaya layar penuh: ketuk tombol Bagikan di Safari, lalu pilih “Tambah ke Layar Utama”.</p></div>
+<div id="iris"></div>
+<div id="garasi" class="hide" role="dialog" aria-label="Pilih mobil"><div><div id="mobil10"></div><button id="gtutup" class="b" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" stroke="#e2332a" stroke-width="4.500" stroke-linecap="round"/></svg></button></div></div>
+<div id="atur" class="hide" role="dialog" aria-label="Pengaturan"><div>
+  <h2>Pengaturan</h2>
+  <h3>Kualitas gambar</h3><div class="seg" data-k="q"><button data-v="low">Ringan</button><button data-v="mid">Sedang</button><button data-v="high">Bagus</button></div>
+  <h3>Volume musik</h3><div class="seg" data-k="vol"><button data-v="0">Mati</button><button data-v="0.2">Pelan</button><button data-v="0.45">Sedang</button></div>
+  <h3>Suara petunjuk</h3><div class="seg" data-k="omong"><button data-v="1">Nyala</button><button data-v="0">Mati</button></div>
+  <h3>Mobil ini</h3><div class="seg"><button id="ulang">Mulai dari awal (kotor lagi, cat dan stiker dihapus)</button></div>
+  <p id="info" style="margin:10px 0 0;font-size:13px;opacity:.75"></p>
+  <button id="tutup">Lanjut main</button>
+  <p id="lisensi">Bahan: tekstur dan langit ambientCG dan Poly Haven (CC0), orang dari Microsoft Rocketbox (MIT), mobil lalu lintas Zuujis (CC0), mobil sport “Car Concept” oleh Eric Chadwick dan Unity Fan, diubah (CC BY 4.0), pohon EZ-Tree (MIT), huruf Baloo 2 (OFL), three.js (MIT).</p>
+</div></div>
+<script type="module" src="./js/main.js"></script>
+<script type="module" src="./pwa.js"></script>
+</body>
+</html>

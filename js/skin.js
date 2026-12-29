@@ -1,0 +1,65 @@
+// "Kulit" mobil pemain: cat yang bisa disemprot, lumpur, busa sabun, dan tetes air.
+// Semuanya disimpan di dua tekstur 3D kecil yang membungkus badan mobil, jadi tidak perlu peta UV.
+import * as T from 'three';
+export const CELL = .055;
+const NOISE = `
+float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+vec4 cell(vec3 p){vec3 i=floor(p),f=fract(p);vec4 b=vec4(0.,0.,0.,9.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(float(x),float(y),float(z));vec3 q=g+vec3(hh(i+g),hh(i+g+31.),hh(i+g+57.))*.8+.1-f;float d=dot(q,q);if(d<b.w)b=vec4(q,d);}b.w=sqrt(b.w);return b;}`;
+const VDEC = 'uniform vec3 uOff,uG0,uG1;uniform float uFlat;uniform highp sampler3D uMask;varying vec3 vG;varying vec3 vB;';
+const VRUN = `vB=position+uOff;vG=(mix(vB,uOff,uFlat)-uG0)/(uG1-uG0);
+float foa=textureLod(uMask,vG,0.).g;transformed+=normal*foa*(uFlat>.5?.004:.030)*(1.+.45*sin(vB.x*19.)*sin(vB.y*23.+1.)*sin(vB.z*17.));`;
+const FDEC = `uniform float uFlat;uniform highp sampler3D uMask,uTint;uniform mat3 normalMatrix;varying vec3 vG;varying vec3 vB;${NOISE}
+float fMud,fFoam,fWet;vec3 fN;
+// hasil: warna, kekasaran, logam, lapisan bening
+void coat(inout vec3 cc,inout float rg,inout float mt,inout float clr){vec4 k=texture(uMask,vG);fN=vec3(0.);fMud=0.;fFoam=0.;fWet=k.b;
+ if(k.r>.01){float n=vn3(vB*7.)*.55+vn3(vB*23.)*.30+vn3(vB*70.)*.15;fMud=smoothstep(.02,.30,k.r*1.18-n*.95);vec3 mc=mix(vec3(.085,.045,.020),vec3(.27,.175,.095),vn3(vB*11.+4.)*.6+n*.4);cc=mix(cc,mc,fMud*.96);rg=mix(rg,.93,fMud);mt*=1.-fMud;clr*=1.-fMud;}
+ if(k.b>.03&&uFlat<.5){vec4 c=cell(vB*30.);float r=.40*hh(floor(vB*30.+c.xyz+.5)+3.)+.12;float d=step(c.w,r)*smoothstep(.05,.4,k.b);fN=-c.xyz/r*d*.75;cc*=1.-.10*k.b;rg=mix(rg,.04,d);clr=mix(clr,1.,d*.8);}
+ if(k.g>.02){fFoam=smoothstep(.10,.42,k.g+(vn3(vB*13.)-.5)*.28);if(fFoam>0.){vec4 a=cell(vB*17.),b=cell(vB*46.);float s=.74+.26*smoothstep(.8,.1,a.w);s*=.86+.14*smoothstep(.8,.15,b.w);cc=mix(cc,vec3(.93,.97,1.)*s,fFoam);rg=mix(rg,.42,fFoam);mt*=1.-fFoam;clr*=1.-fFoam;fN=mix(fN,-a.xyz*.9-b.xyz*.45,fFoam);}}
+}
+void coatN(inout vec3 n){if(dot(fN,fN)>0.)n=normalize(n+normalMatrix*fN*.8);}`;
+const EMPTY = () => { const t = new T.Data3DTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return t; };
+
+export class Skin {
+  constructor(v, env) { this.v = v; const box = new T.Box3(), g = v.geo, D = v.doors || {}; this.parts = [['body', [0, 0, 0]], ['glass', [0, 0, 0]], ['doorL', D.L], ['doorR', D.R], ['doorLg', D.L], ['doorRg', D.R]].filter(([k, o]) => g[k] && o);
+    for (const [k, o] of this.parts) { g[k].computeBoundingBox(); box.union(g[k].boundingBox.clone().translate(new T.Vector3(...o))); } box.min.y = .02; box.expandByScalar(CELL * 1.5);
+    const s = box.getSize(new T.Vector3()); this.n = [Math.ceil(s.x / CELL), Math.ceil(s.y / CELL), Math.ceil(s.z / CELL)]; this.g0 = box.min.clone(); this.g1 = box.min.clone().add(new T.Vector3(...this.n).multiplyScalar(CELL)); const N = this.N = this.n[0] * this.n[1] * this.n[2];
+    this.mask = new Uint8Array(N * 4); this.tint = new Uint8Array(N * 4); const tx = d => { const t = new T.Data3DTexture(d, ...this.n); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; }; this.tm = tx(this.mask); this.tt = tx(this.tint);
+    this.env = env; this.u = { uPaint: { value: new T.Color('#fff') }, uLights: { value: new T.Vector4() }, uStripe: { value: 0 }, uMask: { value: this.tm }, uTint: { value: this.tt }, uG0: { value: this.g0 }, uG1: { value: this.g1 } }; this.surface(); }
+  // sel mana saja yang disentuh permukaan mobil, beserta arah hadapnya
+  surface() { const occ = this.occ = new Uint8Array(this.N), nx = new Float32Array(this.N), ny = new Float32Array(this.N), nz = new Float32Array(this.N), [X, Y, Z] = this.n, A = new T.Vector3(), B = A.clone(), C = A.clone(), P = A.clone(), n = A.clone(), e = A.clone();
+    const put = (p, m, w) => { const i = Math.floor((p.x - this.g0.x) / CELL), j = Math.floor((p.y - this.g0.y) / CELL), k = Math.floor((p.z - this.g0.z) / CELL); if (i < 0 || j < 0 || k < 0 || i >= X || j >= Y || k >= Z) return; const c = i + X * (j + Y * k); occ[c] = 1; nx[c] += m.x * w; ny[c] += m.y * w; nz[c] += m.z * w; };
+    for (const [k, o] of this.parts) { const g = this.v.geo[k], p = g.attributes.position, q = g.index, O = new T.Vector3(...o); for (let t = 0; t < q.count; t += 3) { A.fromBufferAttribute(p, q.getX(t)).add(O); B.fromBufferAttribute(p, q.getX(t + 1)).add(O); C.fromBufferAttribute(p, q.getX(t + 2)).add(O); n.subVectors(B, A).cross(e.subVectors(C, A)); const ar = n.length(); if (ar < 1e-9) continue; n.divideScalar(ar); const m = Math.min(40, Math.ceil(Math.sqrt(ar * 2) / CELL * 1.5)); for (let a = 0; a <= m; a++)for (let b = 0; b <= m - a; b++) { P.copy(A).multiplyScalar(1 - (a + b) / m).addScaledVector(B, a / m).addScaledVector(C, b / m); put(P, n, ar / (m * m)); } } }
+    for (const w of this.v.wheels) for (let r = 0; r < this.v.R; r += CELL * .8) for (let a = 0; a < 40; a++) { P.set(w[0] + Math.sign(w[0]) * .06, w[1] + Math.sin(a / 20 * Math.PI) * r, w[2] + Math.cos(a / 20 * Math.PI) * r); put(P, n.set(Math.sign(w[0]), 0, 0), 1e-4); }
+    // hanya kulit luar yang dihitung: sel yang pertama kena sinar dari samping, depan, belakang, dan atas
+    const out = this.out = new Uint8Array(this.N), run = (f, a, b, c) => { for (let i = 0; i < a; i++)for (let j = 0; j < b; j++) { for (let k = 0; k < c; k++) { const q = f(i, j, k); if (occ[q]) { out[q] = 1; break; } } for (let k = c - 1; k >= 0; k--) { const q = f(i, j, k); if (occ[q]) { out[q] = 1; break; } } } }; const I = (i, j, k) => i + X * (j + Y * k); run((j, k, i) => I(i, j, k), Y, Z, X); run((i, j, k) => I(i, j, k), X, Y, Z); for (let i = 0; i < X; i++)for (let k = 0; k < Z; k++)for (let j = Y - 1; j >= 0; j--)if (occ[I(i, j, k)]) { out[I(i, j, k)] = 1; break; }
+    this.nm = new Int8Array(this.N * 3); for (let c = 0; c < this.N; c++) if (occ[c]) { const l = Math.hypot(nx[c], ny[c], nz[c]) || 1; this.nm[c * 3] = nx[c] / l * 127; this.nm[c * 3 + 1] = ny[c] / l * 127; this.nm[c * 3 + 2] = nz[c] / l * 127; } const cells = []; for (let c = 0; c < this.N; c++) if (out[c]) { const i = c % X, j = Math.floor(c / X) % Y, k = Math.floor(c / X / Y), y = this.g0.y + (j + .5) * CELL; if (y < .2) continue; const l = Math.hypot(nx[c], ny[c], nz[c]) || 1; let a = nx[c] / l, d = nz[c] / l; if (Math.hypot(a, d) < .5) { a += (i / X - .5) * .8; d += (k / Z - .5) * .8; } cells.push([c, a, d, ny[c] / l]); } this.cells = cells; }
+  // bahan untuk satu bagian mobil. off = letak bagian terhadap badan, flat = roda (kotornya rata)
+  mat(off = [0, 0, 0], flat = 0) { const m = new T.MeshPhysicalMaterial({ roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: this.env }); m.onBeforeCompile = s => { Object.assign(s.uniforms, this.u, { uOff: { value: new T.Vector3(...off) }, uFlat: { value: flat } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 col;attribute vec4 mat;varying vec4 vC;varying vec4 vM;varying vec3 vN0;${VDEC}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvC=col;vM=mat;vN0=normal;${VRUN}`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vC;varying vec4 vM;varying vec3 vN0;uniform vec3 uPaint;uniform vec4 uLights;uniform float uStripe;${FDEC}`)
+        .replace('#include <color_fragment>', `
+float isP=step(.5,vM.g),clr=isP;vec3 cc=vC.rgb*vC.rgb;float rgh=vC.a,mtl=vM.r;
+if(isP>.5){vec4 t=texture(uTint,vG);float a=smoothstep(.18,.62,t.a+(vn3(vB*38.)-.5)*.16);vec3 tc=t.rgb/max(t.a,.004);cc=mix(uPaint,tc*tc,a);rgh=.34;mtl=.35;
+ if(uStripe>.5){float ax=abs(vB.x);float w=fwidth(vB.x)+1e-4;float k=smoothstep(.055-w,.055+w,ax)*(1.-smoothstep(.36-w,.36+w,ax));k*=smoothstep(.35,.5,vN0.y+smoothstep(2.2,2.45,abs(vB.z))*.3);cc=mix(cc,vec3(.012),k);}}
+coat(cc,rgh,mtl,clr);diffuseColor.rgb=cc;`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mtl;').replace('#include <normal_fragment_maps>', 'coatN(normal);')
+        .replace('#include <clearcoat_normal_fragment_begin>', '#include <clearcoat_normal_fragment_begin>\ncoatN(clearcoatNormal);')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat=clr;')
+        .replace('#include <emissivemap_fragment>', `
+{float l=vM.b;vec3 e=vec3(0.);if(l>.9)e=vec3(2.6,.06,.03)*(.10+uLights.y);else if(l>.6)e=vec3(3.,1.1,.05)*(vB.x>0.?uLights.z:uLights.w);else if(l>.3)e=vec3(3.,2.9,2.6)*(.12+uLights.x);totalEmissiveRadiance+=e*(1.-max(fMud,fFoam))+vec3(.10,.11,.12)*fFoam;}`)
+        .replace('#include <aomap_fragment>', 'float ao=mix(vM.a,1.,fFoam*.6);reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao;'); }; m.customProgramCacheKey = () => 'skin'; return m; }
+  glass(off = [0, 0, 0], opacity = .6) { const m = new T.MeshPhysicalMaterial({ color: '#0b1216', roughness: .03, metalness: 0, transparent: true, opacity, envMapIntensity: 1.6, depthWrite: false, specularIntensity: 1 }); this.over(m, off, 'skinglass', 'diffuseColor.a=max(diffuseColor.a,max(fMud*.93,fFoam));'); return m; }
+  sticker(map) { const m = new T.MeshPhysicalMaterial({ map, transparent: true, roughness: .35, clearcoat: 1, clearcoatRoughness: .05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, envMapIntensity: this.env }); this.over(m, [0, 0, 0], 'skinstick', 'if(diffuseColor.a<.02)discard;', true); return m; }
+  over(m, off, key, tail, clear) { m.onBeforeCompile = s => { Object.assign(s.uniforms, this.u, { uOff: { value: new T.Vector3(...off) }, uFlat: { value: 0 } }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VDEC).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VRUN); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FDEC).replace('#include <color_fragment>', `float rgh=roughness,mtl=0.,clr=1.;coat(diffuseColor.rgb,rgh,mtl,clr);${tail}`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;').replace('#include <normal_fragment_maps>', 'coatN(normal);'); if (clear) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat=clr;'); }; m.customProgramCacheKey = () => key; }
+  // kuas bola di titik p (koordinat badan mobil). f(data, indeks*4, kuat 0..1)
+  brush(p, r, data, f) { const [X, Y, Z] = this.n, a = (p.x - this.g0.x) / CELL - .5, b = (p.y - this.g0.y) / CELL - .5, c = (p.z - this.g0.z) / CELL - .5, R = r / CELL; for (let k = Math.max(0, Math.ceil(c - R)); k <= Math.min(Z - 1, c + R); k++)for (let j = Math.max(0, Math.ceil(b - R)); j <= Math.min(Y - 1, b + R); j++)for (let i = Math.max(0, Math.ceil(a - R)); i <= Math.min(X - 1, a + R); i++) { const d = Math.hypot(i - a, j - b, k - c) / R; if (d < 1) f(data, (i + X * (j + Y * k)) * 4, Math.min(1, (1 - d) * 2.2)); } }
+  flush(paint) { (paint ? this.tt : this.tm).needsUpdate = true; }
+  // sinar (koordinat badan mobil) menembus kisi sampai mengenai permukaan
+  hit(o, d) { const [X, Y, Z] = this.n, st = CELL * .5, B = new T.Box3(this.g0, this.g1), p = new T.Vector3(); if (!new T.Ray(o, d).intersectBox(B, p)) return null; for (let q = 0; q < 700; q++) { const i = Math.floor((p.x - this.g0.x) / CELL), j = Math.floor((p.y - this.g0.y) / CELL), k = Math.floor((p.z - this.g0.z) / CELL); if (i >= 0 && j >= 0 && k >= 0 && i < X && j < Y && k < Z) { if (this.occ[i + X * (j + Y * k)]) return p; } else if (q > 3) return null; p.addScaledVector(d, st); } return null; }
+  // kotor: seed menentukan bentuk cipratan, k = seberapa kotor
+  dirty(k = 1) { const [X, Y, Z] = this.n, s = Math.random() * 90; for (let z = 0; z < Z; z++)for (let y = 0; y < Y; y++)for (let x = 0; x < X; x++) { const h = y / Y, w = Math.sin(z * .19 + s) * Math.sin(x * .27 + y * .21 + s * 2) + Math.sin(z * .43 - y * .37 + s * 3) * .6, v = Math.max(0, Math.min(1, (1.02 - h * .62 + w * .26) * k)), i = (x + X * (y + Y * z)) * 4; this.mask[i] = Math.max(this.mask[i], v * 255); this.mask[i + 1] = this.mask[i + 2] = 0; } this.flush(); }
+  // bagian yang belum selesai menurut uji f(data,i), dan arah sisi yang paling banyak tersisa
+  left(f) { let n = 0; const S = new Float32Array(8), A = new Float32Array(8); for (const [c, a, d] of this.cells) { const s = Math.round(Math.atan2(a, d) / Math.PI * 4 + 8) % 8; A[s]++; if (f(this.mask, c * 4)) { n++; S[s]++; } } return { k: n / this.cells.length, S, A }; }
+  all(f) { for (let i = 0; i < this.mask.length; i += 4) f(this.mask, i); this.flush(); }
+}

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bengkel Ceria</title>
+<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0f2f57;color:#fff;font:600 20px system-ui,sans-serif;text-align:center}</style></head>
+<body><p>Menyiapkan versi terbaru…</p>
+<script type="module">
+// Mengambil versi terbaru dengan pasti: simpanan versi lama dilepas, lalu game dibuka lagi. Gambar dan model yang tidak berubah tetap dipakai.
+const here = new URL('./', location.href).href;
+try { for (const r of await navigator.serviceWorker?.getRegistrations() ?? []) if (r.scope === here) await r.unregister(); } catch { /* lanjut saja */ }
+try { await Promise.all(['./', './index.html', './pwa.js', './app.webmanifest'].map(f => fetch(f, { cache: 'reload' }))); } catch { /* lanjut saja */ }
+location.replace('./');
+</script></body></html>
