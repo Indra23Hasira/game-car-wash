@@ -5,6 +5,7 @@ Bengkel Ceria: sumber bahan
 - Mobil lalu lintas: Zuujis free game assets (CC0), diubah
 - Mobil sport: "Car Concept", Khronos glTF Sample Assets, Eric Chadwick, dari karya Unity Fan, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), diubah warna, ukuran, dan jumlah poligonnya
 - Pohon: EZ-Tree, Daniel Greenheck, MIT License
+- Suara petunjuk: dibuat dengan Supertonic 3 (OpenRAIL-M)
 - three.js, Copyright (c) three.js authors, MIT License
 
 MIT License
