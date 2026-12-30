@@ -30,13 +30,21 @@ addEventListener('appinstalled', () => btn.classList.add('hide'));
 if (iPad && !installed) tip.classList.remove('hide');
 // cegah cubit-perbesar dan menu tekan lama
 for (const n of ['gesturestart', 'contextmenu']) document.addEventListener(n, e => e.preventDefault());
-// simpan berkas game setelah bengkel dan kota selesai dimuat, supaya tidak berebut jaringan
+// simpan seluruh isi game di perangkat setelah bengkel dan kota selesai dimuat, supaya tidak berebut jaringan
+const teks = t => { for (const i of ['simpanan', 'simpanan2']) { const e = $(i); if (e) e.textContent = t; } };
 if ('serviceWorker' in navigator && isSecureContext) {
-  const had = !!navigator.serviceWorker.controller; let once = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once && !playing) { once = true; location.reload(); } });
-  const reg = () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(r => {
+  const sw = navigator.serviceWorker, had = !!sw.controller; let once = false, baru = null;
+  const kabar = w => w?.postMessage(playing && document.visibilityState === 'visible' ? 'main' : 'jeda');
+  const kabari = () => { kabar(baru); kabar(sw.controller); };
+  $('go').addEventListener('click', kabari); document.addEventListener('visibilitychange', kabari);
+  sw.addEventListener('message', ({ data: d }) => { if (!d || !('simpan' in d)) return; if (d.selesai) { teks('✓ Tersimpan di perangkat ini, bisa dimainkan tanpa internet'); navigator.storage?.persist?.().catch(() => {}); } else teks(`Menyimpan game di perangkat ini… ${Math.floor(d.simpan / d.dari * 100)}%`); });
+  sw.addEventListener('controllerchange', () => { if (had && !once && !playing) { once = true; location.reload(); } });
+  const reg = () => sw.register('./sw.js', { updateViaCache: 'none' }).then(r => {
     const go = w => { if (w && had && !playing) w.postMessage('pakai'); };
-    go(r.waiting); r.update().catch(() => {}); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') go(w); }); });
+    const ikut = w => { if (!w) return; baru = w; kabar(w); w.addEventListener('statechange', () => { if (w.state === 'installed') go(w); if (w.state === 'redundant' && !r.active) teks('Belum tersimpan. Sambungkan internet, lalu buka lagi gamenya'); }); };
+    go(r.waiting); ikut(r.installing); r.addEventListener('updatefound', () => ikut(r.installing));
+    if (r.active) { kabar(r.active); r.active.postMessage('cek'); r.update().catch(() => {}); }
   }).catch(() => {});
+  teks(had ? '' : 'Menyimpan game di perangkat ini…');
   const wait = () => window.READY && window.KOTA ? reg() : setTimeout(wait, 500); wait();
 }

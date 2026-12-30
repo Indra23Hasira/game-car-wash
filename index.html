@@ -27,8 +27,8 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 .b{position:relative;display:grid;place-items:center;width:var(--u);height:var(--u);border-radius:28%;background:var(--pa);box-shadow:0 6px 0 rgba(16,38,60,.38);transition:transform .12s,background .15s;flex:none}
 .b svg,.b canvas{width:74%;height:74%;display:block}
 .b:active{transform:translateY(5px);box-shadow:0 1px 0 rgba(16,38,60,.38)}
-#menu{left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:14px}
-#menu .b.on{background:var(--ye);transform:scale(1.1) translateX(5px)}
+#menu{left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
+#menu .b{--u:min(calc(clamp(62px,11.5vmin,104px)*.86),calc((100vh - 40px)/8 - 10px))}#alat .sudah{background:#bdeccd}#alat .nanti{opacity:.6}#menu .b.on{background:var(--ye);transform:scale(1.1) translateX(5px)}
 #menu .b.ok::after{content:"";position:absolute;right:-9px;top:-9px;width:36px;height:36px;border-radius:50%;background:var(--gr) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 13l5 5 9-11' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/76% no-repeat;border:3px solid #fff}
 .panggil{animation:pg .8s ease-in-out infinite alternate}@keyframes pg{to{transform:scale(1.14);box-shadow:0 0 0 9px rgba(255,194,26,.85),0 6px 0 9px rgba(16,38,60,.2)}}
 #alat{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:12px;padding:12px 14px 16px;border-radius:34px;background:rgba(16,38,60,.62);max-width:calc(100vw - var(--u)*3.4 - 60px);overflow-x:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-x}#alat::-webkit-scrollbar{display:none}#alat .b{touch-action:pan-x}
@@ -61,11 +61,12 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 .seg{display:flex;gap:8px;flex-wrap:wrap}.seg button{flex:1 1 90px;min-height:48px;border-radius:14px;background:#e5edf3}.seg button.sel{background:var(--bl);color:#fff}
 #tutup{margin-top:16px;width:100%;min-height:54px;border-radius:16px;background:var(--ink);color:#fff;font-size:20px}#lisensi{font-weight:500;font-size:13px;color:#4c5b69;margin:14px 0 0}
 @media(max-width:700px) and (orientation:portrait){#urut{top:148px}#alat{left:10px;right:10px;transform:none;max-width:none;bottom:12px}#menu{gap:9px}#jalan{bottom:calc(var(--u) + 50px)}#putar{bottom:calc(var(--u)*2.5 + 70px)}:root{--u:62px}#kata{top:80px;max-width:80vw}}
-@media(max-height:460px){#menu{gap:8px}:root{--u:66px}}
+@media(max-height:460px){#menu{display:grid;grid-template-columns:1fr 1fr;gap:9px}#menu .b{--u:60px}#menu .b.on{transform:scale(1.06)}:root{--u:66px}#hud #alat{left:calc(50% + 24px);max-width:calc(100vw - 312px)}}
 @media(prefers-reduced-motion:reduce){#go,#iris svg,.panggil{animation:none}.panggil{outline:7px solid var(--ye)}}
 @media(min-width:701px){#alat{left:calc(50% - 10px)}}
 #mulai{padding-bottom:max(clamp(18px,6vh,60px),env(safe-area-inset-bottom))}
 #pasang{margin-top:20px;min-height:48px;padding:8px 26px 5px;border-radius:24px;border:3px solid #fff;color:#fff;background:rgba(9,37,66,.55);font-weight:700;font-size:18px}
+#simpanan{margin:14px 0 0;min-height:24px;font-size:17px;font-weight:600;color:#fff;text-shadow:0 1px 6px rgba(0,20,45,.75)}
 #carapasang{margin:16px 0 0;font-size:16px;max-width:44ch;color:#fff}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
@@ -87,7 +88,8 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 </div>
 <div id="mulai"><h1>Bengkel Ceria</h1><div id="muatw"><div id="muat"><i></i></div><div id="muatt" role="status">Membuka bengkel…</div></div><button id="go" class="hide" aria-label="Main"><svg viewBox="0 0 24 24"><path d="M5 3.500v17a1.500 1.500 0 0 0 2.300 1.300l13-8.500a1.500 1.500 0 0 0 0-2.600l-13-8.500A1.500 1.500 0 0 0 5 3.500z" fill="#fff"/></svg></button>
   <button id="pasang" class="hide">Pasang Game</button>
-  <p id="carapasang" class="hide">Supaya layar penuh: ketuk tombol Bagikan di Safari, lalu pilih “Tambah ke Layar Utama”.</p></div>
+  <p id="carapasang" class="hide">Supaya layar penuh: ketuk tombol Bagikan di Safari, lalu pilih “Tambah ke Layar Utama”.</p>
+  <p id="simpanan" role="status"></p></div>
 <div id="iris"></div>
 <div id="garasi" class="hide" role="dialog" aria-label="Pilih mobil"><div><div id="mobil10"></div><button id="gtutup" class="b" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" stroke="#e2332a" stroke-width="4.500" stroke-linecap="round"/></svg></button></div></div>
 <div id="atur" class="hide" role="dialog" aria-label="Pengaturan"><div>
@@ -96,7 +98,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
   <h3>Volume musik</h3><div class="seg" data-k="vol"><button data-v="0">Mati</button><button data-v="0.2">Pelan</button><button data-v="0.45">Sedang</button></div>
   <h3>Suara petunjuk</h3><div class="seg" data-k="omong"><button data-v="1">Nyala</button><button data-v="0">Mati</button></div>
   <h3>Mobil ini</h3><div class="seg"><button id="ulang">Mulai dari awal (kotor lagi, cat dan stiker dihapus)</button></div>
-  <p id="info" style="margin:10px 0 0;font-size:13px;opacity:.75"></p>
+  <p id="simpanan2" style="margin:10px 0 0;font-size:14px;font-weight:600"></p><p id="info" style="margin:10px 0 0;font-size:13px;opacity:.75"></p>
   <button id="tutup">Lanjut main</button>
   <p id="lisensi">Bahan: tekstur dan langit ambientCG dan Poly Haven (CC0), orang dari Microsoft Rocketbox (MIT), mobil lalu lintas Zuujis (CC0), mobil sport “Car Concept” oleh Eric Chadwick dan Unity Fan, diubah (CC BY 4.0), pohon EZ-Tree (MIT), huruf Baloo 2 (OFL), three.js (MIT), suara petunjuk dibuat dengan Supertonic 3 (OpenRAIL-M).</p>
 </div></div>
